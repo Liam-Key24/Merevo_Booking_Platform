@@ -489,6 +489,7 @@ export function AdminBrandingForm({
   headingFontPath,
   bodyFontPath,
   previewHref,
+  liveSiteHref,
 }: {
   businessId: string;
   primaryColor: string;
@@ -498,6 +499,7 @@ export function AdminBrandingForm({
   headingFontPath: string | null;
   bodyFontPath: string | null;
   previewHref?: string;
+  liveSiteHref?: string | null;
 }) {
   const [state, action, pending] = useActionState(
     updateBusinessBranding,
@@ -567,6 +569,16 @@ export function AdminBrandingForm({
             className="inline-flex h-11 items-center justify-center rounded-merevo border border-merevo-border bg-merevo-surface px-5 text-sm font-semibold text-merevo-text hover:border-merevo-border-strong hover:bg-merevo-surface-subtle"
           >
             Show preview
+          </a>
+        ) : null}
+        {liveSiteHref ? (
+          <a
+            href={liveSiteHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-11 items-center justify-center rounded-merevo border border-merevo-border bg-merevo-surface px-5 text-sm font-semibold text-merevo-text hover:border-merevo-border-strong hover:bg-merevo-surface-subtle"
+          >
+            View live site
           </a>
         ) : null}
       </div>
@@ -674,6 +686,7 @@ export function AdminContentForm({
   showContact = true,
   assignedTemplateName,
   previewHref,
+  liveSiteHref,
 }: {
   businessId: string;
   logoPath: string | null;
@@ -686,6 +699,7 @@ export function AdminContentForm({
   showContact?: boolean;
   assignedTemplateName?: string | null;
   previewHref?: string;
+  liveSiteHref?: string | null;
 }) {
   const [state, action, pending] = useActionState(
     updateBusinessContent,
@@ -714,9 +728,11 @@ export function AdminContentForm({
   return (
     <form action={action} className="space-y-6">
       <input type="hidden" name="businessId" value={businessId} />
-      {assignedTemplateName || previewHref ? (
-        <p className="text-sm text-merevo-text-muted">
-          {assignedTemplateName ? `${assignedTemplateName}. ` : null}
+      {assignedTemplateName || previewHref || liveSiteHref ? (
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-merevo-text-muted">
+          {assignedTemplateName ? (
+            <span>{assignedTemplateName}.</span>
+          ) : null}
           {previewHref ? (
             <a
               href={previewHref}
@@ -724,7 +740,17 @@ export function AdminContentForm({
               target="_blank"
               rel="noreferrer"
             >
-              Open preview
+              Open preview (draft)
+            </a>
+          ) : null}
+          {liveSiteHref ? (
+            <a
+              href={liveSiteHref}
+              className="font-medium text-merevo-teal hover:underline"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View live site
             </a>
           ) : null}
         </p>

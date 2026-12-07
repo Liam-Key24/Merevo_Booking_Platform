@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminContentForm } from "@/components/admin/business-settings-forms";
 import { SettingsPanel } from "@/components/admin/settings-panel";
+import { getLiveSiteHref } from "@/lib/admin/live-site";
 import { requireMeridianAdmin } from "@/lib/admin/require-admin";
 import { hasTemplateSection } from "@/lib/templates/catalog";
 import {
@@ -18,11 +19,17 @@ export default async function BusinessContentSettingsPage({ params }: PageProps)
 
   const { data: business } = await supabase
     .from("businesses")
-    .select("id, slug")
+    .select("id, slug, status")
     .eq("id", id)
     .maybeSingle();
 
   if (!business) notFound();
+
+  const liveSiteHref = await getLiveSiteHref(
+    business.id,
+    business.slug,
+    business.status,
+  );
 
   let { data: siteSettings } = await supabase
     .from("client_site_settings")
@@ -79,6 +86,7 @@ export default async function BusinessContentSettingsPage({ params }: PageProps)
         showContact={hasTemplateSection(allowedSections, "contact")}
         assignedTemplateName={assignedTemplate?.name ?? null}
         previewHref={`/preview/${business.slug}`}
+        liveSiteHref={liveSiteHref}
       />
     </SettingsPanel>
   );
