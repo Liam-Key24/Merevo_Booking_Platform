@@ -1,26 +1,45 @@
 import { NextResponse } from "next/server";
+import { isBusinessId } from "@/lib/auth/business-id";
 import { getAuthSnapshot } from "@/lib/auth/business-context";
+import { isSameOriginRequest } from "@/lib/server/same-origin";
 import { createClient } from "@/lib/supabase/server";
 
 function csvEscape(value: string | number | null | undefined): string {
   const raw = value == null ? "" : String(value);
-  if (/[",\n]/.test(raw)) {
+  if (/[",\n\r]/.test(raw)) {
     return `"${raw.replaceAll('"', '""')}"`;
   }
   return raw;
 }
 
-export async function GET(request: Request) {
+/**
+ * Cookie-authenticated CSV download. POST + same-origin only (ACT-01).
+ * GET is intentionally unsupported to block cross-site CSRF exfiltration.
+ */
+export async function POST(request: Request) {
   const snapshot = await getAuthSnapshot();
   if (!snapshot?.isMerevoAdmin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const businessId = searchParams.get("businessId");
-  if (!businessId) {
+  const expectedOrigin = new URL(request.url).origin;
+  if (!isSameOriginRequest(request, expectedOrigin)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let businessId = "";
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    const form = await request.formData();
+    businessId = String(form.get("businessId") ?? "");
+  } else {
+    const { searchParams } = new URL(request.url);
+    businessId = searchParams.get("businessId") ?? "";
+  }
+
+  if (!isBusinessId(businessId)) {
     return NextResponse.json(
-      { error: "businessId query param is required" },
+      { error: "businessId is required" },
       { status: 400 },
     );
   }
@@ -94,6 +113,14 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
     },
   });
+}
+
+export async function GET() {
+  return NextResponse.json(
+    { error: "Method not allowed. Use POST from the admin UI." },
+    { status: 405, headers: { Allow: "POST" } },
+  );
 }
