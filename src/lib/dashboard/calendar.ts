@@ -1,3 +1,5 @@
+import { todayInTimeZone } from "@/lib/datetime/business-day";
+
 export type CalendarView = "day" | "week";
 
 export type CalendarQuery = {
@@ -32,19 +34,24 @@ export function startOfWeek(date: Date): Date {
   return addDays(date, offset);
 }
 
-export function todayLocalIso(): string {
+/** Today as YYYY-MM-DD. Prefer business IANA timezone when known. */
+export function todayLocalIso(timeZone?: string): string {
+  if (timeZone) return todayInTimeZone(timeZone);
   return formatLocalDate(new Date());
 }
 
-export function parseCalendarQuery(input: {
-  view?: string;
-  date?: string;
-}): CalendarQuery {
+export function parseCalendarQuery(
+  input: {
+    view?: string;
+    date?: string;
+  },
+  timeZone?: string,
+): CalendarQuery {
   const view: CalendarView = input.view === "day" ? "day" : "week";
   const date =
     input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date)
       ? input.date
-      : todayLocalIso();
+      : todayLocalIso(timeZone);
   return { view, date };
 }
 
