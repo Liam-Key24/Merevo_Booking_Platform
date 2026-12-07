@@ -25,7 +25,8 @@ describe("published branded site route", () => {
   });
 
   it("revalidates the published site path after settings sync", () => {
-    const sync = readSrc("src/lib/templates/sync.ts");
-    expect(sync).toContain("`/s/${business.slug}`");
+    const revalidate = readSrc("src/lib/templates/revalidate-published.ts");
+    expect(revalidate).toContain("`/s/${business.slug}`");
+    expect(revalidate).toContain('import "server-only"');
   });
 });

@@ -8,7 +8,7 @@ import {
   presetToSiteSettingsColors,
   templateBrandingPresetForSlug,
 } from "@/lib/templates/catalog";
-import { revalidatePublishedClientSitePaths } from "@/lib/templates/sync";
+import { revalidatePublishedClientSitePaths } from "@/lib/templates/revalidate-published";
 
 export type TemplateAssignState = {
   status: "idle" | "success" | "error";
