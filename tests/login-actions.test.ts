@@ -8,9 +8,15 @@ const redirectMock = vi.fn((path: string) => {
 
 const signInWithPasswordMock = vi.fn();
 const signOutMock = vi.fn();
+const clearActiveBusinessCookieMock = vi.fn();
+const assertWithinRateLimitMock = vi.fn();
 
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirectMock(path),
+}));
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "cf-connecting-ip": "203.0.113.10" }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -20,6 +26,19 @@ vi.mock("@/lib/supabase/server", () => ({
       signOut: signOutMock,
     },
   }),
+}));
+
+vi.mock("@/lib/auth/active-business", () => ({
+  clearActiveBusinessCookie: () => clearActiveBusinessCookieMock(),
+}));
+
+vi.mock("@/lib/booking/rate-limit", () => ({
+  assertWithinRateLimit: (...args: unknown[]) =>
+    assertWithinRateLimitMock(...args),
+}));
+
+vi.mock("@/lib/server/client-ip", () => ({
+  getTrustedClientIp: () => ({ ip: "203.0.113.10", source: "cf-connecting-ip" }),
 }));
 
 import { signIn, signOut } from "@/lib/auth/actions";
@@ -38,6 +57,10 @@ describe("signIn server action", () => {
     redirectMock.mockClear();
     signInWithPasswordMock.mockReset();
     signOutMock.mockReset();
+    clearActiveBusinessCookieMock.mockReset();
+    assertWithinRateLimitMock.mockReset();
+    assertWithinRateLimitMock.mockResolvedValue({ ok: true });
+    process.env.BOOKING_RATE_LIMIT_SECRET = "test-rate-limit-secret";
   });
 
   it("redirects clients to a safe internal next path on success", async () => {
@@ -58,6 +81,7 @@ describe("signIn server action", () => {
       email: "owner@business-a.test",
       password: "Password123!",
     });
+    expect(assertWithinRateLimitMock).toHaveBeenCalled();
   });
 
   it("preserves /admin as next so server-side admin checks can run", async () => {
@@ -149,5 +173,6 @@ describe("signOut server action", () => {
 
     await expect(signOut()).rejects.toThrow(/NEXT_REDIRECT:\/login/);
     expect(signOutMock).toHaveBeenCalled();
+    expect(clearActiveBusinessCookieMock).toHaveBeenCalled();
   });
 });
