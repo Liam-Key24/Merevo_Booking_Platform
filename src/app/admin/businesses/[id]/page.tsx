@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExportCsvButton } from "@/components/admin/export-csv-button";
 import { Button, ErrorState } from "@/components/ui";
 import {
   MetricCard,
@@ -139,12 +140,10 @@ export default async function AdminBusinessDetailPage({ params }: PageProps) {
           >
             Bookings
           </Link>
-          <a
-            href={`/admin/bookings/export?businessId=${business.id}`}
+          <ExportCsvButton
+            businessId={business.id}
             className="text-merevo-accent hover:underline"
-          >
-            Export CSV
-          </a>
+          />
         </div>
       </header>
 

@@ -13,6 +13,7 @@ import {
   useListSearchState,
   type AdminListColumn,
 } from "@/components/admin/admin-list";
+import { ExportCsvButton } from "@/components/admin/export-csv-button";
 import type { BookingStatus } from "@/types/database";
 
 export type AdminBookingRow = {
@@ -79,12 +80,10 @@ export function AdminBookingsList({
         description="Support view across tenants (latest 100). Filter by business or status."
         actions={
           businessId ? (
-            <a
-              href={`/admin/bookings/export?businessId=${businessId}`}
+            <ExportCsvButton
+              businessId={businessId}
               className="inline-flex h-10 items-center rounded-merevo border border-merevo-border bg-merevo-surface px-4 text-sm font-semibold text-merevo-text hover:border-merevo-accent"
-            >
-              Export CSV
-            </a>
+            />
           ) : null
         }
       />
