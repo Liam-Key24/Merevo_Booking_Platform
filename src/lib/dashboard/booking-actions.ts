@@ -8,6 +8,11 @@ import {
   sendBookingDeclinedEmail,
   sendBookingSuggestedEmail,
 } from "@/lib/booking/decision-emails";
+import {
+  isAlignedToSlotMinutes,
+  statusesCountingTowardCapacity,
+  wouldExceedDailyCap,
+} from "@/lib/booking/capacity";
 import { getBusinessContext } from "@/lib/auth/business-context";
 import { hasCapability } from "@/lib/business/modes";
 import { normalizeAllergies } from "@/lib/allergies";
@@ -153,6 +158,44 @@ export async function approveBooking(
     loaded.booking.suggested_time ?? loaded.booking.preferred_time;
 
   const supabase = await createClient();
+
+  const { count: dayCount } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .eq("preferred_date", confirmDate)
+    .neq("id", bookingId)
+    .in("status", statusesCountingTowardCapacity());
+
+  if (
+    wouldExceedDailyCap({
+      maxBookingsPerDay: loaded.settings.max_bookings_per_day,
+      existingCount: dayCount ?? 0,
+    })
+  ) {
+    return {
+      status: "error",
+      message: "That day is at capacity. Choose another date or raise the daily cap.",
+    };
+  }
+
+  if (context.dashboardMode === "appointments") {
+    const { count: slotCount } = await supabase
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .eq("preferred_date", confirmDate)
+      .eq("preferred_time", confirmTime)
+      .neq("id", bookingId)
+      .in("status", statusesCountingTowardCapacity());
+    if ((slotCount ?? 0) > 0) {
+      return {
+        status: "error",
+        message: "Another booking already occupies that time slot.",
+      };
+    }
+  }
+
   const now = new Date().toISOString();
 
   // Idempotent: only pending/suggested rows flip to confirmed
@@ -664,6 +707,53 @@ export async function createManualBooking(
 
   if (!settings) {
     return { status: "error", message: "Booking settings are missing." };
+  }
+
+  if (
+    !isAlignedToSlotMinutes(
+      preferredTime,
+      settings.booking_slot_minutes ?? 15,
+    )
+  ) {
+    return {
+      status: "error",
+      message: "Choose a time that matches the configured slot length.",
+    };
+  }
+
+  const { count: dayCount } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .eq("preferred_date", preferredDate)
+    .in("status", statusesCountingTowardCapacity());
+
+  if (
+    wouldExceedDailyCap({
+      maxBookingsPerDay: settings.max_bookings_per_day,
+      existingCount: dayCount ?? 0,
+    })
+  ) {
+    return {
+      status: "error",
+      message: "That day is at capacity. Choose another date or raise the daily cap.",
+    };
+  }
+
+  if (context.dashboardMode === "appointments") {
+    const { count: slotCount } = await supabase
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .eq("preferred_date", preferredDate)
+      .eq("preferred_time", normalisedTime)
+      .in("status", statusesCountingTowardCapacity());
+    if ((slotCount ?? 0) > 0) {
+      return {
+        status: "error",
+        message: "Another booking already occupies that time slot.",
+      };
+    }
   }
 
   const now = new Date().toISOString();

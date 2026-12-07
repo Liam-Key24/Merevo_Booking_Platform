@@ -15,6 +15,7 @@ type BookingSettingsRow = Pick<
   | "opening_hours"
   | "holidays"
   | "booking_slot_minutes"
+  | "max_bookings_per_day"
 >;
 
 export type PublicBookingPage = {
@@ -40,6 +41,7 @@ function defaultBookingSettings(): BookingSettingsRow {
     opening_hours: {},
     holidays: [],
     booking_slot_minutes: 30,
+    max_bookings_per_day: null,
   };
 }
 
@@ -63,7 +65,7 @@ export async function getPublicBookingPage(
   const { data: settingsRow } = await supabase
     .from("booking_settings")
     .select(
-      "timezone, booking_mode, external_booking_url, notification_email, contact_phone, max_party_size, opening_hours, holidays, booking_slot_minutes",
+      "timezone, booking_mode, external_booking_url, notification_email, contact_phone, max_party_size, opening_hours, holidays, booking_slot_minutes, max_bookings_per_day",
     )
     .eq("business_id", business.id)
     .maybeSingle();

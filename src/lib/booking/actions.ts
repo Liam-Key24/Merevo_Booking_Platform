@@ -3,6 +3,11 @@
 import { headers } from "next/headers";
 import { normalizeAllergies } from "@/lib/allergies";
 import { sendBookingRequestEmails } from "@/lib/booking/emails";
+import {
+  isAlignedToSlotMinutes,
+  statusesCountingTowardCapacity,
+  wouldExceedDailyCap,
+} from "@/lib/booking/capacity";
 import { isPreferredSlotOpen } from "@/lib/booking/opening-hours";
 import { getPublicBookingPage } from "@/lib/booking/public-page";
 import {
@@ -188,6 +193,18 @@ export async function submitBookingRequest(
     return { status: "error", message: slot.error };
   }
 
+  if (
+    !isAlignedToSlotMinutes(
+      validated.data.preferredTime,
+      page.settings.booking_slot_minutes ?? 30,
+    )
+  ) {
+    return {
+      status: "error",
+      message: "Please choose a time that matches the available booking slots.",
+    };
+  }
+
   let serviceId: string | null = null;
   if (validated.data.serviceId) {
     const service = page.services.find(
@@ -203,6 +220,61 @@ export async function submitBookingRequest(
 
   const allergies = normalizeAllergies(validated.data.allergies);
   const supabase = createServiceRoleClient();
+
+  const { count: dayCount, error: dayCountError } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", page.business.id)
+    .eq("preferred_date", validated.data.preferredDate)
+    .in("status", statusesCountingTowardCapacity());
+
+  if (dayCountError) {
+    console.error("[booking] day capacity", dayCountError);
+    return {
+      status: "error",
+      message: "We couldn't save your request. Please try again.",
+    };
+  }
+
+  if (
+    wouldExceedDailyCap({
+      maxBookingsPerDay: page.settings.max_bookings_per_day,
+      existingCount: dayCount ?? 0,
+    })
+  ) {
+    return {
+      status: "error",
+      message: "That day is fully booked. Please choose another date.",
+    };
+  }
+
+  if (!isHospitality) {
+    const preferredTime =
+      validated.data.preferredTime.length === 5
+        ? `${validated.data.preferredTime}:00`
+        : validated.data.preferredTime;
+    const { count: slotCount, error: slotError } = await supabase
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", page.business.id)
+      .eq("preferred_date", validated.data.preferredDate)
+      .eq("preferred_time", preferredTime)
+      .in("status", statusesCountingTowardCapacity());
+
+    if (slotError) {
+      console.error("[booking] slot capacity", slotError);
+      return {
+        status: "error",
+        message: "We couldn't save your request. Please try again.",
+      };
+    }
+    if ((slotCount ?? 0) > 0) {
+      return {
+        status: "error",
+        message: "That time is no longer available. Please choose another slot.",
+      };
+    }
+  }
 
   const { data: existing } = await supabase
     .from("bookings")
