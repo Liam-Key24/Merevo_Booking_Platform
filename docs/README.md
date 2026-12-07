@@ -8,6 +8,7 @@
 - [Cloudflare setup](./cloudflare.md) — DNS proxy, TLS, WAF, bot protection, edge rate limits (manual)
 - [Production readiness](./production-readiness.md) — merge order, env, Cloudflare, manual verification
 - [Migration reconcile](./migrations-reconcile.md) — modes-migration conflict, security-pass stubs, live `db push` steps
+- [Launch checklist](./launch-checklist.md) — ordered migrations, deploy env, Auth/Resend steps for Liam before first client
 - [Security review checklist](./security-review.md) — pre-merge security checks
 - [Architecture](./architecture.md) — tenant model and roles
 - [Tenant isolation](./tenant-isolation.md) — seed users and live RLS verification
