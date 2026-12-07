@@ -14,7 +14,8 @@ import {
   type BusinessMenuPdfs,
   type MenuPdfDocument,
 } from "@/lib/admin/site-settings";
-import { revalidatePublishedClientSitePaths, syncSettingsToTemplate } from "@/lib/templates/sync";
+import { revalidatePublishedClientSitePaths } from "@/lib/templates/revalidate-published";
+import { syncSettingsToTemplate } from "@/lib/templates/sync";
 import {
   mergeSectionCopyFromFormData,
   parseSiteSectionCopy,
