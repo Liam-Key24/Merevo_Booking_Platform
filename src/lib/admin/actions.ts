@@ -40,6 +40,8 @@ import {
 export type AdminActionState = {
   status: "idle" | "success" | "error";
   message: string | null;
+  /** One-time secret shown in UI only — never put passwords in `message`. */
+  oneTimePassword?: string | null;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -502,10 +504,7 @@ async function resolveOrCreateMemberProfile(email: string): Promise<
     console.error("[admin] create member user", invite.error, created.error);
     return {
       ok: false,
-      message:
-        created.error?.message ||
-        invite.error?.message ||
-        "Could not create a login for that email.",
+      message: "Could not create a login for that email.",
     };
   }
 
@@ -585,7 +584,8 @@ export async function addBusinessMembership(
   if (provisioned.provisioned === "created" && provisioned.temporaryPassword) {
     return {
       status: "success",
-      message: `Account created for ${email}. Temporary password (share once): ${provisioned.temporaryPassword}. Membership added as ${role}.`,
+      message: `Account created for ${email}. Membership added as ${role}. Copy the one-time password below and share it securely — it will not appear again.`,
+      oneTimePassword: provisioned.temporaryPassword,
     };
   }
   return {

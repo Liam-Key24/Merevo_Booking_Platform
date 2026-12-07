@@ -44,16 +44,22 @@ const initialState: AdminActionState = { status: "idle", message: null };
 function Feedback({ state }: { state: AdminActionState }) {
   if (state.status === "idle") return null;
   return (
-    <p
-      className={
-        state.status === "error"
-          ? "text-sm text-merevo-status-declined"
-          : "text-sm text-merevo-accent"
-      }
-      role="status"
-    >
-      {state.message}
-    </p>
+    <div className="space-y-2" role="status">
+      <p
+        className={
+          state.status === "error"
+            ? "text-sm text-merevo-status-declined"
+            : "text-sm text-merevo-accent"
+        }
+      >
+        {state.message}
+      </p>
+      {state.oneTimePassword ? (
+        <p className="rounded-merevo border border-merevo-border bg-merevo-surface px-3 py-2 font-mono text-sm text-merevo-text">
+          One-time password: {state.oneTimePassword}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
