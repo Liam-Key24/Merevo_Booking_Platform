@@ -21,3 +21,4 @@ Additional notes:
 - Client IP uses `TRUSTED_PROXY` (`CF-Connecting-IP` behind Cloudflare); leftmost `X-Forwarded-For` is not trusted.
 - Turnstile secret and Upstash tokens are server-only.
 - Cloudflare edge checklist: [cloudflare.md](./cloudflare.md).
+- Dependency patching (Dec 2026 audit): `react` / `react-dom` pinned to **19.2.9** (CVE-2026-126187 RSC line). Next.js is already on **16.4.6** (Nov 2026 security release + RSC fix). **DEP-03:** a further Next.js security release is scheduled for **15 Dec 2026** on the **16.5.x** line — bump `next` (and `eslint-config-next`) to that patched release when it ships; do not jump early.
