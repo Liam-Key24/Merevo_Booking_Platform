@@ -313,14 +313,10 @@ export function AppointmentsClassicLayout({
                 </p>
               </div>
               <div className="space-y-1 text-sm text-[color-mix(in_srgb,var(--client-text)_70%,transparent)]">
-                {booking.settings.notification_email ? (
-                  <a
-                    href={`mailto:${booking.settings.notification_email}`}
-                    className="block hover:text-[var(--client-text)]"
-                  >
-                    {booking.settings.notification_email}
-                  </a>
-                ) : null}
+                {/*
+                  PUB-02: do not show notification_email publicly (ops inbox).
+                  A dedicated public_contact_email field + settings UI is the follow-up.
+                */}
                 {booking.settings.contact_phone ? (
                   <a
                     href={`tel:${booking.settings.contact_phone.replace(/\s+/g, "")}`}
