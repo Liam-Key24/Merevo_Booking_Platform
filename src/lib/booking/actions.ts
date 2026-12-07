@@ -9,6 +9,7 @@ import {
   buildEmailRateLimitKey,
   buildIpRateLimitKey,
   getRateLimitHmacSecret,
+  resolveRateLimitIp,
 } from "@/lib/booking/rate-limit-keys";
 import { assertWithinRateLimit } from "@/lib/booking/rate-limit";
 import { verifyTurnstileToken } from "@/lib/booking/turnstile";
@@ -42,9 +43,12 @@ export async function submitBookingRequest(
   const startedAt = Date.now();
   const idempotencyKey = String(formData.get("idempotencyKey") ?? "").trim();
   const turnstileToken = String(formData.get("cf-turnstile-response") ?? "");
+  const businessSlugRaw = String(formData.get("businessSlug") ?? "")
+    .trim()
+    .toLowerCase();
 
   const input: BookingRequestInput = {
-    businessSlug: String(formData.get("businessSlug") ?? ""),
+    businessSlug: businessSlugRaw,
     customerName: String(formData.get("customerName") ?? ""),
     customerEmail: String(formData.get("customerEmail") ?? ""),
     customerPhone: String(formData.get("customerPhone") ?? ""),
@@ -68,41 +72,23 @@ export async function submitBookingRequest(
     return { status: "error", message: "Unable to submit this request." };
   }
 
-  const pageEarly = await getPublicBookingPage(
-    String(formData.get("businessSlug") ?? "").trim().toLowerCase(),
-  );
-  if (!pageEarly) {
-    return { status: "error", message: "This business is not accepting requests." };
+  if (!businessSlugRaw || businessSlugRaw.length > 80) {
+    return { status: "error", message: "Unable to submit this request." };
   }
 
-  const isHospitality = pageEarly.dashboardMode === "hospitality";
-  const validated = validateBookingRequest(input, {
-    requireService: !isHospitality,
-    requireGuestCount: isHospitality,
-    maxGuestCount: pageEarly.settings.max_party_size,
-    requireAllergyDeclaration: isHospitality,
-  });
-  if (!validated.ok) {
-    return { status: "error", message: validated.error };
-  }
-
+  // Cheap gates first (ACT-03): IP → coarse RL → Turnstile → DB page load → validate
   const headerStore = await headers();
   const { ip } = getTrustedClientIp(headerStore);
-  const rateLimitIp = ip ?? "unresolved";
-
-  const turnstile = await verifyTurnstileToken(
-    turnstileToken,
-    ip ?? undefined,
-  );
-  if (!turnstile.ok) {
+  const rateLimitIp = resolveRateLimitIp(ip);
+  if (!rateLimitIp) {
     logServerEvent({
       event: "booking.public.submit",
-      outcome: "rejected",
+      outcome: "error",
       operationId,
-      errorCategory: "turnstile",
+      errorCategory: "client_ip_unresolved",
       durationMs: Date.now() - startedAt,
     });
-    return { status: "error", message: turnstile.error };
+    return { status: "error", message: RATE_LIMIT_UNAVAILABLE_MESSAGE };
   }
 
   if (!getRateLimitHmacSecret()) {
@@ -117,7 +103,7 @@ export async function submitBookingRequest(
   }
 
   const rate = await assertWithinRateLimit({
-    key: buildIpRateLimitKey(validated.data.businessSlug, rateLimitIp),
+    key: buildIpRateLimitKey(businessSlugRaw, rateLimitIp),
     limit: 5,
     windowMs: 15 * 60 * 1000,
   });
@@ -137,6 +123,37 @@ export async function submitBookingRequest(
       status: "error",
       message: `Too many requests. Please try again in about ${rate.retryAfterSeconds ?? 60} seconds.`,
     };
+  }
+
+  const turnstile = await verifyTurnstileToken(
+    turnstileToken,
+    ip ?? undefined,
+  );
+  if (!turnstile.ok) {
+    logServerEvent({
+      event: "booking.public.submit",
+      outcome: "rejected",
+      operationId,
+      errorCategory: "turnstile",
+      durationMs: Date.now() - startedAt,
+    });
+    return { status: "error", message: turnstile.error };
+  }
+
+  const pageEarly = await getPublicBookingPage(businessSlugRaw);
+  if (!pageEarly) {
+    return { status: "error", message: "This business is not accepting requests." };
+  }
+
+  const isHospitality = pageEarly.dashboardMode === "hospitality";
+  const validated = validateBookingRequest(input, {
+    requireService: !isHospitality,
+    requireGuestCount: isHospitality,
+    maxGuestCount: pageEarly.settings.max_party_size,
+    requireAllergyDeclaration: isHospitality,
+  });
+  if (!validated.ok) {
+    return { status: "error", message: validated.error };
   }
 
   const emailRate = await assertWithinRateLimit({
