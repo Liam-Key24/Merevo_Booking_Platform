@@ -527,7 +527,35 @@ export function HospitalityPublicBookingForm({
           <span>
             I understand this is a booking <strong>request</strong>, not a
             confirmation, and I consent to {businessName} contacting me about
-            this request.
+            this request. See the{" "}
+            <a
+              href="/terms"
+              className={
+                embed
+                  ? "underline-offset-2 hover:underline"
+                  : "text-merevo-accent underline-offset-2 hover:underline"
+              }
+              style={embed ? { color: "var(--client-accent)" } : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Terms
+            </a>{" "}
+            and{" "}
+            <a
+              href="/privacy"
+              className={
+                embed
+                  ? "underline-offset-2 hover:underline"
+                  : "text-merevo-accent underline-offset-2 hover:underline"
+              }
+              style={embed ? { color: "var(--client-accent)" } : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Privacy Notice
+            </a>
+            .
           </span>
         </label>
 
