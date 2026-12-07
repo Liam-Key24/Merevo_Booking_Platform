@@ -1,3 +1,8 @@
+import {
+  isStrictEmail,
+  sanitizeEmailHeaderValue,
+} from "@/lib/booking/sanitize-text";
+
 export type BookingRequestInput = {
   businessSlug: string;
   customerName: string;
@@ -43,7 +48,6 @@ export type ValidateBookingOptions = {
   requireAllergyDeclaration?: boolean;
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
@@ -60,13 +64,13 @@ export function validateBookingRequest(
     return { ok: false, error: "Unable to submit this request." };
   }
 
-  const customerName = input.customerName.trim();
-  if (customerName.length < 2 || customerName.length > 120) {
+  const customerName = sanitizeEmailHeaderValue(input.customerName, 120);
+  if (customerName.length < 2) {
     return { ok: false, error: "Please enter your name." };
   }
 
   const customerEmail = input.customerEmail.trim().toLowerCase();
-  if (!EMAIL_RE.test(customerEmail) || customerEmail.length > 254) {
+  if (!isStrictEmail(customerEmail)) {
     return { ok: false, error: "Please enter a valid email address." };
   }
 
