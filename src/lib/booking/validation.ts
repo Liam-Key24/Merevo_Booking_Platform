@@ -1,3 +1,5 @@
+import { todayInTimeZone } from "@/lib/datetime/business-day";
+
 export type BookingRequestInput = {
   businessSlug: string;
   customerName: string;
@@ -41,6 +43,8 @@ export type ValidateBookingOptions = {
   maxGuestCount?: number | null;
   /** Hospitality: require allergy declaration or explicit none. */
   requireAllergyDeclaration?: boolean;
+  /** IANA timezone for "today or later" (defaults to Europe/London). */
+  timezone?: string;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,6 +59,7 @@ export function validateBookingRequest(
   const requireGuestCount = options.requireGuestCount ?? false;
   const maxGuestCount = options.maxGuestCount ?? null;
   const requireAllergyDeclaration = options.requireAllergyDeclaration ?? false;
+  const timezone = options.timezone ?? "Europe/London";
 
   if (input.companyWebsite.trim() !== "") {
     return { ok: false, error: "Unable to submit this request." };
@@ -84,10 +89,8 @@ export function validateBookingRequest(
     return { ok: false, error: "Please choose a preferred date." };
   }
 
-  const preferred = new Date(`${input.preferredDate}T00:00:00Z`);
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  if (Number.isNaN(preferred.getTime()) || preferred < today) {
+  const today = todayInTimeZone(timezone);
+  if (input.preferredDate < today) {
     return { ok: false, error: "Preferred date must be today or later." };
   }
 

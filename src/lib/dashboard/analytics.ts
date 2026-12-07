@@ -2,7 +2,6 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { BookingStatus, Tables } from "@/types/database";
-import { addDays, formatLocalDate } from "@/lib/dashboard/calendar";
 import {
   aggregateServiceCounts,
   bucketByDay,
@@ -17,6 +16,10 @@ import {
   type ServiceCount,
   type StatusCounts,
 } from "@/lib/dashboard/analytics-math";
+import {
+  addCalendarDaysIso,
+  todayInTimeZone,
+} from "@/lib/datetime/business-day";
 
 export type DashboardRange = {
   from: string;
@@ -74,8 +77,14 @@ export async function getDashboardMetrics(
     requestsPeriod,
     options?.weekStart ?? week.from,
   );
-  const today = formatLocalDate(new Date());
-  const in7 = formatLocalDate(addDays(new Date(), 6));
+
+  const { data: tzRow } = await supabase
+    .from("booking_settings")
+    .select("timezone")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  const today = todayInTimeZone(tzRow?.timezone ?? "Europe/London");
+  const in7 = addCalendarDaysIso(today, 6);
 
   const [
     bookingsInRange,

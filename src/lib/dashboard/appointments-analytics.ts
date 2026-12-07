@@ -2,7 +2,10 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import type { BookingStatus } from "@/types/database";
-import { addDays, formatLocalDate } from "@/lib/dashboard/calendar";
+import {
+  addCalendarDaysIso,
+  todayInTimeZone,
+} from "@/lib/datetime/business-day";
 import {
   aggregateServiceCounts,
   bucketByDay,
@@ -116,9 +119,14 @@ export async function getAppointmentsDashboardMetrics(
     requestsPeriod,
     options?.weekStart ?? week.from,
   );
-  const today = formatLocalDate(new Date());
-  const in7 = formatLocalDate(addDays(new Date(), 6));
-  const day30 = formatLocalDate(addDays(new Date(), -29));
+  const { data: tzRow } = await supabase
+    .from("booking_settings")
+    .select("timezone")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  const today = todayInTimeZone(tzRow?.timezone ?? "Europe/London");
+  const in7 = addCalendarDaysIso(today, 6);
+  const day30 = addCalendarDaysIso(today, -29);
 
   const [
     bookingsInRange,
