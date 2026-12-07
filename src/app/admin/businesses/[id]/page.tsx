@@ -8,6 +8,7 @@ import {
   MetricIconUpcoming,
 } from "@/components/dashboard/metric-card";
 import { getAdminBusinessOpsMetrics } from "@/lib/admin/business-ops";
+import { getLiveSiteHref } from "@/lib/admin/live-site";
 import {
   BUSINESS_TYPE_LABELS,
   DASHBOARD_MODE_LABELS,
@@ -61,14 +62,16 @@ export default async function AdminBusinessDetailPage({ params }: PageProps) {
       business.business_type)
     : "Type unset";
 
-  const [{ data: assignment }, { data: metrics }] = await Promise.all([
-    supabase
-      .from("business_template_assignments")
-      .select("template_id")
-      .eq("business_id", id)
-      .maybeSingle(),
-    getAdminBusinessOpsMetrics(id),
-  ]);
+  const [{ data: assignment }, { data: metrics }, liveSiteHref] =
+    await Promise.all([
+      supabase
+        .from("business_template_assignments")
+        .select("template_id")
+        .eq("business_id", id)
+        .maybeSingle(),
+      getAdminBusinessOpsMetrics(id),
+      getLiveSiteHref(business.id, business.slug, business.status),
+    ]);
 
   const bookingsHref = `/admin/bookings?businessId=${business.id}`;
   const settingsHref = `/admin/businesses/${business.id}/settings/details`;
@@ -130,7 +133,17 @@ export default async function AdminBusinessDetailPage({ params }: PageProps) {
               target="_blank"
               rel="noreferrer"
             >
-              Preview
+              Preview (draft)
+            </a>
+          ) : null}
+          {liveSiteHref ? (
+            <a
+              href={liveSiteHref}
+              className="text-merevo-accent hover:underline"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View live site
             </a>
           ) : null}
           <Link
