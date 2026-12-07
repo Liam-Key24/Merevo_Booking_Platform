@@ -28,6 +28,7 @@ function baseSettings(notificationEmail: string) {
     opening_hours: {},
     holidays: [],
     booking_slot_minutes: 30,
+    max_bookings_per_day: null,
   };
 }
 
