@@ -515,11 +515,13 @@ export function AdminTemplateAssignForm({
   businessSlug,
   assignedTemplateId,
   templates,
+  liveSiteHref = null,
 }: {
   businessId: string;
   businessSlug: string;
   assignedTemplateId: string | null;
   templates: AdminTemplateOption[];
+  liveSiteHref?: string | null;
 }) {
   const [state, action, pending] = useActionState(
     assignBusinessTemplate,
@@ -535,6 +537,7 @@ export function AdminTemplateAssignForm({
       pending={pending}
       stateMessage={state.message}
       stateStatus={state.status}
+      liveSiteHref={liveSiteHref}
     />
   );
 }
