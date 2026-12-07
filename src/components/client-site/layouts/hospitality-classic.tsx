@@ -409,18 +409,10 @@ export function HospitalityClassicLayout({
               Contact
             </p>
             <div className="space-y-2 text-sm text-[color-mix(in_srgb,var(--client-background)_78%,transparent)]">
-              {booking.settings.notification_email ? (
-                <a
-                  href={`mailto:${booking.settings.notification_email}`}
-                  className="block hover:text-[var(--client-background)]"
-                >
-                  {booking.settings.notification_email}
-                </a>
-              ) : (
-                <p className="text-[color-mix(in_srgb,var(--client-background)_55%,transparent)]">
-                  Contact email not configured
-                </p>
-              )}
+              {/*
+                PUB-02: do not show notification_email publicly (ops inbox).
+                A dedicated public_contact_email field + settings UI is the follow-up.
+              */}
               {booking.settings.contact_phone ? (
                 <a
                   href={`tel:${booking.settings.contact_phone.replace(/\s+/g, "")}`}

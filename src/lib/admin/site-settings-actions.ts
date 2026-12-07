@@ -22,6 +22,13 @@ import {
 } from "@/lib/templates/section-copy";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { isBusinessId } from "@/lib/auth/business-id";
+import {
+  contentTypeForSniff,
+  extensionForSniff,
+  sniffMagicBytes,
+  type SniffedKind,
+} from "@/lib/uploads/sniff";
 import type { Json } from "@/types/database";
 
 export type SiteSettingsActionState = {
@@ -29,12 +36,6 @@ export type SiteSettingsActionState = {
   message: string | null;
 };
 
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 async function requireAdminActor() {
@@ -100,29 +101,10 @@ async function revalidateClientSitePages(businessId: string) {
 }
 
 const FONT_EXTENSIONS = new Set(["woff2", "woff", "ttf", "otf"]);
-const FAVICON_TYPES = new Set([
-  ...ALLOWED_IMAGE_TYPES,
-  "image/x-icon",
-  "image/vnd.microsoft.icon",
-]);
 const MAX_FONT_BYTES = 2 * 1024 * 1024;
 
 function fileExtension(file: File): string {
   return file.name.split(".").pop()?.toLowerCase() ?? "";
-}
-
-function imageExtension(file: File): string {
-  if (file.type === "image/png" || fileExtension(file) === "png") return "png";
-  if (file.type === "image/webp" || fileExtension(file) === "webp") return "webp";
-  if (file.type === "image/gif" || fileExtension(file) === "gif") return "gif";
-  if (
-    file.type === "image/x-icon" ||
-    file.type === "image/vnd.microsoft.icon" ||
-    fileExtension(file) === "ico"
-  ) {
-    return "ico";
-  }
-  return "jpg";
 }
 
 function rejectSvgUpload(file: File): string | null {
@@ -134,17 +116,20 @@ function rejectSvgUpload(file: File): string | null {
 
 async function storeBusinessAsset(
   businessId: string,
-  file: File,
   kind: string,
   ext: string,
+  buffer: Buffer,
+  contentType: string,
 ): Promise<{ path: string } | { error: string }> {
+  if (!isBusinessId(businessId)) {
+    return { error: "Invalid business." };
+  }
   const objectPath = `${businessId}/${kind}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const supabase = await createClient();
-  const buffer = Buffer.from(await file.arrayBuffer());
   const { error } = await supabase.storage
     .from(BUSINESS_ASSETS_BUCKET)
     .upload(objectPath, buffer, {
-      contentType: file.type || "application/octet-stream",
+      contentType,
       upsert: false,
     });
 
@@ -163,8 +148,17 @@ async function uploadBusinessAsset(
   const svgError = rejectSvgUpload(file);
   if (svgError) return { error: svgError };
 
-  const allowed = kind === "favicon" ? FAVICON_TYPES : ALLOWED_IMAGE_TYPES;
-  if (!allowed.has(file.type) && !(kind === "favicon" && fileExtension(file) === "ico")) {
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { error: "Image must be 5MB or smaller." };
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const sniffed = sniffMagicBytes(buffer);
+  const allowedKinds: SniffedKind[] =
+    kind === "favicon"
+      ? ["jpeg", "png", "gif", "webp", "ico"]
+      : ["jpeg", "png", "gif", "webp"];
+  if (!sniffed || !allowedKinds.includes(sniffed)) {
     return {
       error:
         kind === "favicon"
@@ -172,11 +166,13 @@ async function uploadBusinessAsset(
           : "Use JPEG, PNG, WebP, or GIF images.",
     };
   }
-  if (file.size > MAX_IMAGE_BYTES) {
-    return { error: "Image must be 5MB or smaller." };
+  const contentType = contentTypeForSniff(sniffed);
+  const ext = extensionForSniff(sniffed);
+  if (!contentType || !ext) {
+    return { error: "Unsupported image type." };
   }
 
-  return storeBusinessAsset(businessId, file, kind, imageExtension(file));
+  return storeBusinessAsset(businessId, kind, ext, buffer, contentType);
 }
 
 async function uploadBusinessFont(
@@ -192,23 +188,45 @@ async function uploadBusinessFont(
     return { error: "Font must be 2MB or smaller." };
   }
 
-  return storeBusinessAsset(businessId, file, kind, ext);
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const contentType =
+    ext === "woff2"
+      ? "font/woff2"
+      : ext === "woff"
+        ? "font/woff"
+        : ext === "ttf"
+          ? "font/ttf"
+          : "font/otf";
+  return storeBusinessAsset(businessId, kind, ext, buffer, contentType);
+}
+
+function isTenantMenuPdfPath(businessId: string, path: string): boolean {
+  return (
+    isBusinessId(businessId) &&
+    path.startsWith(`${businessId}/menus/`) &&
+    !path.includes("..") &&
+    path.toLowerCase().endsWith(".pdf")
+  );
 }
 
 async function uploadMenuPdf(
   businessId: string,
   file: File,
 ): Promise<{ path: string } | { error: string }> {
-  if (file.type !== MENU_PDF_MIME) {
-    return { error: "Upload PDF files only." };
+  if (!isBusinessId(businessId)) {
+    return { error: "Invalid business." };
   }
   if (file.size > MAX_MENU_PDF_BYTES) {
     return { error: "Menu PDF must be 15MB or smaller." };
   }
 
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (sniffMagicBytes(buffer) !== "pdf") {
+    return { error: "Upload PDF files only." };
+  }
+
   const objectPath = `${businessId}/menus/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.pdf`;
   const supabase = await createClient();
-  const buffer = Buffer.from(await file.arrayBuffer());
   const { error } = await supabase.storage
     .from(BUSINESS_ASSETS_BUCKET)
     .upload(objectPath, buffer, {
@@ -534,7 +552,7 @@ export async function updateBusinessMenuPdfs(
   const businessId = String(formData.get("businessId") ?? "");
   const pdfIds = formData.getAll("pdfIds").map(String).filter(Boolean);
 
-  if (!businessId) {
+  if (!isBusinessId(businessId)) {
     return { status: "error", message: "Missing business." };
   }
 
@@ -563,6 +581,13 @@ export async function updateBusinessMenuPdfs(
       return {
         status: "error",
         message: `Upload a PDF for "${title}".`,
+      };
+    }
+
+    if (!isTenantMenuPdfPath(businessId, path)) {
+      return {
+        status: "error",
+        message: "Menu PDF path must stay under this business.",
       };
     }
 
