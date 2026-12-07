@@ -24,6 +24,10 @@ function toLocalStamp(date: string, time: string): string {
   return `${y}${m}${d}T${hh}${mm}${ss ?? "00"}`;
 }
 
+/**
+ * Add duration as wall-clock minutes in the event's local civil time.
+ * Avoids treating TZID local stamps as UTC (which skews DTEND around DST).
+ */
 function addMinutes(
   date: string,
   time: string,
@@ -32,11 +36,22 @@ function addMinutes(
   const t = time.length === 5 ? `${time}:00` : time;
   const [y, m, d] = date.split("-").map(Number);
   const [hh, mm, ss] = t.split(":").map(Number);
-  const startMs = Date.UTC(y, m - 1, d, hh, mm, ss || 0);
-  const end = new Date(startMs + minutes * 60_000);
+  const startSeconds = (hh ?? 0) * 3600 + (mm ?? 0) * 60 + (ss || 0);
+  let totalSeconds = startSeconds + minutes * 60;
+  let dayOffset = Math.floor(totalSeconds / 86_400);
+  totalSeconds -= dayOffset * 86_400;
+  if (totalSeconds < 0) {
+    totalSeconds += 86_400;
+    dayOffset -= 1;
+  }
+  const endH = Math.floor(totalSeconds / 3600);
+  const endM = Math.floor((totalSeconds % 3600) / 60);
+  const endS = totalSeconds % 60;
+  const endDate = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
+  endDate.setUTCDate(endDate.getUTCDate() + dayOffset);
   return {
-    date: `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}`,
-    time: `${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())}:${pad(end.getUTCSeconds())}`,
+    date: `${endDate.getUTCFullYear()}-${pad(endDate.getUTCMonth() + 1)}-${pad(endDate.getUTCDate())}`,
+    time: `${pad(endH)}:${pad(endM)}:${pad(endS)}`,
   };
 }
 

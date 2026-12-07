@@ -81,6 +81,7 @@ export async function submitBookingRequest(
     requireGuestCount: isHospitality,
     maxGuestCount: pageEarly.settings.max_party_size,
     requireAllergyDeclaration: isHospitality,
+    timezone: pageEarly.settings.timezone,
   });
   if (!validated.ok) {
     return { status: "error", message: validated.error };
