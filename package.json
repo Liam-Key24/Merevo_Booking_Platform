@@ -34,11 +34,16 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.0",
+    "brace-expansion": "^5.1.2",
+    "cross-spawn": "^7.1.1",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "js-yaml": "^4.3.3",
     "jsdom": "^29.1.1",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.11"
+    "undici": "^7.30.5",
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
   }
 }

@@ -13,6 +13,7 @@ Confirm before merging platform work:
 
 Additional notes:
 
+- Dev-dependency audit (DEP-02): `vite` / `vitest` / `undici` (via jsdom) and related pins are kept current on the chore branch. Remaining moderates are `typescript-eslint` pulled by `eslint-config-next@16.4.6` — clear those when bumping to the Next **16.5.x** line (DEP-03, after 15 Dec 2026). These are **dev-only** and do not ship in production.
 - Merevo admin access is `profiles.platform_role = meridian_admin`, not a fake membership on every business.
 - Public booking inserts use the service-role client; anon has no direct table writes.
 - Email delivery attempts are logged for support visibility without exposing Resend keys to the browser.
