@@ -183,7 +183,25 @@ export function BookingRequestForm({
           <span>
             I understand this is a booking <strong>request</strong>, not a
             confirmation, and I consent to {businessName} contacting me about
-            this request.
+            this request. See the{" "}
+            <a
+              href="/terms"
+              className="text-merevo-accent underline-offset-2 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Terms
+            </a>{" "}
+            and{" "}
+            <a
+              href="/privacy"
+              className="text-merevo-accent underline-offset-2 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Privacy Notice
+            </a>
+            .
           </span>
         </label>
 
