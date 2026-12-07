@@ -31,6 +31,11 @@ export async function proxy(request: NextRequest) {
   }
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: {
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -41,7 +46,12 @@ export async function proxy(request: NextRequest) {
         });
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, {
+            ...options,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: options.path ?? "/",
+          });
         });
       },
     },
