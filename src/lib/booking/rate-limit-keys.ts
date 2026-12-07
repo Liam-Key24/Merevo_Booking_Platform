@@ -43,6 +43,25 @@ export function buildEmailRateLimitKey(
   return `rl:book:email:${businessSlug}:${hashRateLimitIdentifier(email)}`;
 }
 
+export function buildLoginIpRateLimitKey(ip: string): string {
+  return `rl:login:ip:${hashRateLimitIdentifier(ip)}`;
+}
+
+export function buildLoginEmailRateLimitKey(email: string): string {
+  return `rl:login:email:${hashRateLimitIdentifier(email)}`;
+}
+
+export function buildDemoIpRateLimitKey(ip: string): string {
+  return `rl:demo:ip:${hashRateLimitIdentifier(ip)}`;
+}
+
+/** Production must resolve a client IP; local may use an explicit non-shared fallback. */
+export function resolveRateLimitIp(ip: string | null): string | null {
+  if (ip) return ip;
+  if (process.env.NODE_ENV === "production") return null;
+  return "local-dev";
+}
+
 /** Test helper — compare two digests without leaking timing. */
 export function digestsEqual(a: string, b: string): boolean {
   const left = Buffer.from(a);
