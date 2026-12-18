@@ -17,6 +17,8 @@ type TemplatePickerListProps = {
   pending: boolean;
   stateMessage: string | null;
   stateStatus: "idle" | "success" | "error";
+  /** Published site URL when the tenant is live-ready. */
+  liveSiteHref?: string | null;
 };
 
 export function TemplatePickerList({
@@ -28,6 +30,7 @@ export function TemplatePickerList({
   pending,
   stateMessage,
   stateStatus,
+  liveSiteHref = null,
 }: TemplatePickerListProps) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState(assignedTemplateId ?? "");
@@ -116,15 +119,25 @@ export function TemplatePickerList({
         })}
       </ul>
 
-      <p className="text-xs text-merevo-text-muted">
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-merevo-text-muted">
         <a
           href={`/preview/${businessSlug}`}
           className="font-medium text-merevo-teal hover:underline"
           target="_blank"
           rel="noreferrer"
         >
-          Open preview
+          Open preview (draft)
         </a>
+        {liveSiteHref ? (
+          <a
+            href={liveSiteHref}
+            className="font-medium text-merevo-teal hover:underline"
+            target="_blank"
+            rel="noreferrer"
+          >
+            View live site
+          </a>
+        ) : null}
       </p>
 
       {stateStatus === "error" && stateMessage ? (

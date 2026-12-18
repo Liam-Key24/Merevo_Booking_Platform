@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminTemplateAssignForm } from "@/components/admin/business-forms";
 import { SettingsPanel } from "@/components/admin/settings-panel";
+import { getLiveSiteHref } from "@/lib/admin/live-site";
 import { requireMeridianAdmin } from "@/lib/admin/require-admin";
 import type { DashboardMode } from "@/lib/business/modes";
 import { enrichTemplateForAdmin } from "@/lib/templates/catalog";
@@ -15,7 +16,7 @@ export default async function BusinessTemplateSettingsPage({ params }: PageProps
 
   const { data: business } = await supabase
     .from("businesses")
-    .select("id, slug, dashboard_mode")
+    .select("id, slug, status, dashboard_mode")
     .eq("id", id)
     .maybeSingle();
 
@@ -24,20 +25,24 @@ export default async function BusinessTemplateSettingsPage({ params }: PageProps
   const dashboardMode =
     (business.dashboard_mode as DashboardMode | undefined) ?? "hospitality";
 
-  const [{ data: assignment }, { data: templates }] = await Promise.all([
-    supabase
-      .from("business_template_assignments")
-      .select("template_id")
-      .eq("business_id", id)
-      .maybeSingle(),
-    supabase
-      .from("site_templates")
-      .select("id, name, slug, status, description, allowed_sections, dashboard_mode")
-      .eq("dashboard_mode", dashboardMode)
-      .neq("status", "retired")
-      .order("status")
-      .order("name"),
-  ]);
+  const [{ data: assignment }, { data: templates }, liveSiteHref] =
+    await Promise.all([
+      supabase
+        .from("business_template_assignments")
+        .select("template_id")
+        .eq("business_id", id)
+        .maybeSingle(),
+      supabase
+        .from("site_templates")
+        .select(
+          "id, name, slug, status, description, allowed_sections, dashboard_mode",
+        )
+        .eq("dashboard_mode", dashboardMode)
+        .neq("status", "retired")
+        .order("status")
+        .order("name"),
+      getLiveSiteHref(business.id, business.slug, business.status),
+    ]);
 
   return (
     <SettingsPanel
@@ -51,6 +56,7 @@ export default async function BusinessTemplateSettingsPage({ params }: PageProps
         templates={(templates ?? []).map((template) =>
           enrichTemplateForAdmin(template),
         )}
+        liveSiteHref={liveSiteHref}
       />
     </SettingsPanel>
   );
