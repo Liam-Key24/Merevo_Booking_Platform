@@ -2,6 +2,7 @@ import "server-only";
 
 import { Resend } from "resend";
 import { logEmailDelivery, wasEmailAlreadySent } from "@/lib/booking/email-log";
+import { sanitizeEmailHeaderValue } from "@/lib/booking/sanitize-text";
 
 type BookingEmailPayload = {
   businessId: string;
@@ -124,11 +125,11 @@ export async function sendBookingRequestEmails(
     const businessResult = await resend.emails.send({
       from: fromAddress(),
       to: payload.notificationEmail,
-      subject: `New booking request — ${payload.customerName}`,
+      subject: `New booking request — ${sanitizeEmailHeaderValue(payload.customerName)}`,
       text: [
         `New booking request for ${payload.businessName}`,
         "",
-        `Customer: ${payload.customerName}`,
+        `Customer: ${sanitizeEmailHeaderValue(payload.customerName)}`,
         `Email: ${payload.customerEmail}`,
         payload.customerPhone ? `Phone: ${payload.customerPhone}` : null,
         `Service: ${payload.serviceName}`,
@@ -154,7 +155,7 @@ export async function sendBookingRequestEmails(
           : null,
       errorMessage: businessResult.error?.message ?? null,
       metadata: {
-        subject: `New booking request — ${payload.customerName}`,
+        subject: `New booking request — ${sanitizeEmailHeaderValue(payload.customerName)}`,
       },
     });
     businessSent = !businessResult.error;

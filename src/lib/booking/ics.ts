@@ -55,10 +55,15 @@ function utcStamp(date = new Date()): string {
 
 function escapeText(value: string): string {
   return value
+    .replace(/[\0\r\n\u2028\u2029]/g, " ")
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\n/g, "\\n");
+}
+
+function sanitizeMailto(email: string): string {
+  return email.replace(/[\0\r\n\s?&#,]/g, "").slice(0, 254);
 }
 
 /** Build a METHOD:REQUEST .ics calendar invitation. */
@@ -86,8 +91,8 @@ export function buildBookingIcs(input: BuildIcsInput): string {
     `SUMMARY:${escapeText(input.title)}`,
     `DESCRIPTION:${escapeText(input.description)}`,
     input.location ? `LOCATION:${escapeText(input.location)}` : null,
-    `ORGANIZER;CN=${escapeText(input.organizerName)}:mailto:${input.organizerEmail}`,
-    `ATTENDEE;CN=${escapeText(input.attendeeName)};RSVP=TRUE:mailto:${input.attendeeEmail}`,
+    `ORGANIZER;CN=${escapeText(input.organizerName)}:mailto:${sanitizeMailto(input.organizerEmail)}`,
+    `ATTENDEE;CN=${escapeText(input.attendeeName)};RSVP=TRUE:mailto:${sanitizeMailto(input.attendeeEmail)}`,
     "STATUS:CONFIRMED",
     "SEQUENCE:0",
     "END:VEVENT",
