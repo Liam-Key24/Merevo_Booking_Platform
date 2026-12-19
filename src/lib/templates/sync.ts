@@ -7,6 +7,7 @@ import {
   canPreviewOrPublishTemplate,
   type TemplateStatus,
 } from "@/lib/templates/publish-rules";
+import { revalidatePublishedClientSitePaths } from "@/lib/templates/revalidate-published";
 import type { Json } from "@/types/database";
 
 export type TemplateSyncState = {
@@ -186,22 +187,6 @@ export async function syncBusinessTemplateAction(
 ): Promise<TemplateSyncState> {
   const businessId = String(formData.get("businessId") ?? "");
   return syncBusinessTemplate(businessId);
-}
-
-export async function revalidatePublishedClientSitePaths(businessId: string) {
-  const supabase = await createClient();
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("slug")
-    .eq("id", businessId)
-    .maybeSingle();
-
-  if (!business?.slug) return;
-
-  revalidatePath(`/s/${business.slug}`);
-  revalidatePath(`/preview/${business.slug}`);
-  revalidatePath(`/menu/${business.slug}`);
-  revalidatePath(`/book/${business.slug}`);
 }
 
 /**
