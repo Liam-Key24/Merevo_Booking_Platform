@@ -2,6 +2,8 @@
 
 Use this before promoting Merevo Platform traffic beyond development.
 
+For the ordered “what Liam must do” path (migrations including the Nov 2026 ones, Auth invites, Resend), see [launch-checklist.md](./launch-checklist.md).
+
 ## Supabase
 
 - [ ] `npx supabase projects list` shows only work against **Meridian Platform Development**
