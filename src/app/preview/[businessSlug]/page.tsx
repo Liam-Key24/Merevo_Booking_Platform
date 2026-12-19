@@ -1,21 +1,35 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Button, EmptyState, ErrorState } from "@/components/ui";
+import { getAuthSnapshot } from "@/lib/auth/business-context";
 import { renderClientSiteLayout } from "@/lib/templates/layouts";
 import { getClientSitePagePayload } from "@/lib/templates/payload";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+export const metadata = {
+  robots: { index: false, follow: false },
+};
+
 type PageProps = {
   params: Promise<{ businessSlug: string }>;
 };
 
 /**
- * Safe template preview. Requires an assigned *active* template.
+ * Safe template preview. Requires Merevo admin + assigned *active* template.
  * This is not a public publish surface.
  */
 export default async function TemplatePreviewPage({ params }: PageProps) {
   const { businessSlug } = await params;
+  const snapshot = await getAuthSnapshot();
+  if (!snapshot) {
+    redirect(`/login?next=/preview/${encodeURIComponent(businessSlug)}`);
+  }
+  if (!snapshot.isMerevoAdmin) {
+    redirect("/admin");
+  }
+
   let payload = null;
   let loadError: string | null = null;
 

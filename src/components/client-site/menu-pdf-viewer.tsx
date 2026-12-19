@@ -93,11 +93,11 @@ export function MenuPdfViewer({ documents }: MenuPdfViewerProps) {
               </button>
               <a
                 href={active.url}
-                target="_blank"
+                download
                 rel="noreferrer"
                 className="hidden rounded-full border border-white/20 px-3 py-1.5 text-sm sm:inline-flex"
               >
-                Open in new tab
+                Download PDF
               </a>
               <button
                 type="button"
@@ -119,6 +119,8 @@ export function MenuPdfViewer({ documents }: MenuPdfViewerProps) {
               <iframe
                 src={`${active.url}#view=FitH`}
                 title={active.title}
+                sandbox=""
+                referrerPolicy="no-referrer"
                 className="h-[78vh] w-full rounded-xl bg-white shadow-2xl"
               />
             </div>
