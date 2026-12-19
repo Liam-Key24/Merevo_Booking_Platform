@@ -26,10 +26,17 @@ type PageProps = {
 export default async function DashboardCalendarPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const context = await requireDashboardCapability("calendar");
-
-  const query = parseCalendarQuery(params);
-  const range = calendarRange(query);
   const supabase = await createClient();
+
+  const { data: tzSettings } = await supabase
+    .from("booking_settings")
+    .select("timezone")
+    .eq("business_id", context.business.id)
+    .maybeSingle();
+  const timeZone = tzSettings?.timezone ?? "Europe/London";
+
+  const query = parseCalendarQuery(params, timeZone);
+  const range = calendarRange(query);
   const [{ data: bookings, error }, { data: settings }] = await Promise.all([
     listBookingsForBusiness(context.business.id, {
       status: "confirmed",
@@ -44,7 +51,7 @@ export default async function DashboardCalendarPage({ searchParams }: PageProps)
       .eq("business_id", context.business.id)
       .maybeSingle(),
   ]);
-  const todayIso = todayLocalIso();
+  const todayIso = todayLocalIso(timeZone);
   const tableOptions = buildTableLabels({
     tables2Seat: settings?.tables_2_seat,
     tables4Seat: settings?.tables_4_seat,

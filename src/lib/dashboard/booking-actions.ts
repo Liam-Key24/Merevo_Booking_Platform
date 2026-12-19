@@ -233,6 +233,13 @@ export async function declineBooking(
     return { status: "error", message: authError ?? "Not authorised." };
   }
 
+  if (!hasCapability(context.capabilities, "booking_requests")) {
+    return {
+      status: "error",
+      message: "Booking requests are disabled for this business.",
+    };
+  }
+
   const loaded = await loadBookingBundle(businessId, bookingId);
   if (loaded.error || !loaded.booking || !loaded.settings) {
     return { status: "error", message: loaded.error ?? "Booking not found." };
@@ -307,6 +314,13 @@ export async function suggestBookingTime(
   const { error: authError, context } = await requireMemberContext(businessId);
   if (authError || !context) {
     return { status: "error", message: authError ?? "Not authorised." };
+  }
+
+  if (!hasCapability(context.capabilities, "booking_requests")) {
+    return {
+      status: "error",
+      message: "Booking requests are disabled for this business.",
+    };
   }
 
   if (!DATE_RE.test(suggestedDate) || !TIME_RE.test(suggestedTime)) {
@@ -397,6 +411,13 @@ export async function cancelBooking(
   const { error: authError, context } = await requireMemberContext(businessId);
   if (authError || !context) {
     return { status: "error", message: authError ?? "Not authorised." };
+  }
+
+  if (!hasCapability(context.capabilities, "booking_requests")) {
+    return {
+      status: "error",
+      message: "Booking requests are disabled for this business.",
+    };
   }
 
   const loaded = await loadBookingBundle(businessId, bookingId);
@@ -621,6 +642,12 @@ export async function createManualBooking(
   }
   if (!DATE_RE.test(preferredDate) || !TIME_RE.test(preferredTime)) {
     return { status: "error", message: "Enter a valid date and time." };
+  }
+  if (context.dashboardMode === "appointments" && !serviceId) {
+    return {
+      status: "error",
+      message: "Select a service for appointment bookings.",
+    };
   }
 
   const guestCount = guestCountRaw

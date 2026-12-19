@@ -1,6 +1,6 @@
 "use server";
 
-import { getAuthSnapshot } from "@/lib/auth/business-context";
+import { getAuthSnapshot, getBusinessContext } from "@/lib/auth/business-context";
 import { createClient } from "@/lib/supabase/server";
 
 export type BookingSearchHit = {
@@ -22,7 +22,7 @@ export async function searchBookingsAutocomplete(
   if (!snapshot) return [];
 
   const supabase = await createClient();
-  const escaped = q.replace(/[%_,]/g, "");
+  const escaped = q.replace(/[^a-zA-Z0-9@.+ -]/g, "").slice(0, 64);
   if (!escaped) return [];
 
   let request = supabase
@@ -37,7 +37,8 @@ export async function searchBookingsAutocomplete(
     .limit(8);
 
   if (!snapshot.isMerevoAdmin) {
-    const businessId = snapshot.memberships[0]?.business.id;
+    const context = await getBusinessContext();
+    const businessId = context?.business.id;
     if (!businessId) return [];
     request = request.eq("business_id", businessId);
   }
