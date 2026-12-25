@@ -9,6 +9,7 @@
 - [Production readiness](./production-readiness.md) — merge order, env, Cloudflare, manual verification
 - [Migration reconcile](./migrations-reconcile.md) — modes-migration conflict, security-pass stubs, live `db push` steps
 - [Launch checklist](./launch-checklist.md) — ordered migrations, deploy env, Auth/Resend steps for Liam before first client
+- [Local demo walkthrough](./local-demo-walkthrough.md) — Owner + Client Mac demo with local email outbox
 - [Security review checklist](./security-review.md) — pre-merge security checks
 - [Architecture](./architecture.md) — tenant model and roles
 - [Tenant isolation](./tenant-isolation.md) — seed users and live RLS verification

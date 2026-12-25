@@ -3,6 +3,11 @@ import "server-only";
 import { Resend } from "resend";
 import { buildBookingIcs } from "@/lib/booking/ics";
 import { logEmailDelivery, wasEmailAlreadySent } from "@/lib/booking/email-log";
+import {
+  isLocalEmailOutboxEnabled,
+  writeLocalOutboxEmail,
+  type LocalOutboxAttachment,
+} from "@/lib/booking/local-email-outbox";
 
 type BasePayload = {
   businessId: string;
@@ -50,6 +55,67 @@ async function recordDecisionEmail(params: {
   });
 }
 
+async function deliverOrOutbox(params: {
+  payload: BasePayload;
+  emailType: string;
+  subject: string;
+  text: string;
+  attachments?: LocalOutboxAttachment[];
+  resendAttachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType: string;
+  }>;
+}): Promise<boolean> {
+  const resend = getResendClient();
+  if (!resend) {
+    if (isLocalEmailOutboxEnabled()) {
+      const saved = await writeLocalOutboxEmail({
+        from: fromAddress(),
+        to: params.payload.customerEmail,
+        subject: params.subject,
+        text: params.text,
+        emailType: params.emailType,
+        bookingId: params.payload.bookingId,
+        businessId: params.payload.businessId,
+        attachments: params.attachments,
+      });
+      await recordDecisionEmail({
+        payload: params.payload,
+        emailType: params.emailType,
+        status: "sent",
+        providerMessageId: `local-outbox:${saved.id}`,
+      });
+      return true;
+    }
+    await recordDecisionEmail({
+      payload: params.payload,
+      emailType: params.emailType,
+      status: "skipped",
+      errorMessage: "RESEND_API_KEY not set",
+    });
+    return false;
+  }
+
+  const result = await resend.emails.send({
+    from: fromAddress(),
+    to: params.payload.customerEmail,
+    subject: params.subject,
+    text: params.text,
+    attachments: params.resendAttachments,
+  });
+
+  await recordDecisionEmail({
+    payload: params.payload,
+    emailType: params.emailType,
+    status: result.error ? "failed" : "sent",
+    providerMessageId: !result.error && result.data ? result.data.id : null,
+    errorMessage: result.error?.message ?? null,
+  });
+
+  return !result.error;
+}
+
 export async function sendBookingConfirmedEmail(
   payload: BasePayload,
 ): Promise<boolean> {
@@ -61,18 +127,6 @@ export async function sendBookingConfirmedEmail(
     })
   ) {
     return true;
-  }
-
-  const resend = getResendClient();
-  if (!resend) {
-    console.info("[email] RESEND_API_KEY not set — skipping confirmation email");
-    await recordDecisionEmail({
-      payload,
-      emailType: "booking.confirmed",
-      status: "skipped",
-      errorMessage: "RESEND_API_KEY not set",
-    });
-    return false;
   }
 
   const ics = buildBookingIcs({
@@ -89,24 +143,34 @@ export async function sendBookingConfirmedEmail(
     attendeeEmail: payload.customerEmail,
   });
 
-  const result = await resend.emails.send({
-    from: fromAddress(),
-    to: payload.customerEmail,
-    subject: `Booking confirmed — ${payload.businessName}`,
-    text: [
-      `Hi ${payload.customerName},`,
-      "",
-      `Your booking with ${payload.businessName} is confirmed.`,
-      "",
-      `Service: ${payload.serviceName}`,
-      `When: ${whenLabel(payload.preferredDate, payload.preferredTime)} (${payload.timezone})`,
-      "",
-      "A calendar invitation (.ics) is attached.",
-      "",
-      "Thanks,",
-      payload.businessName,
-    ].join("\n"),
+  const subject = `Booking confirmed — ${payload.businessName}`;
+  const text = [
+    `Hi ${payload.customerName},`,
+    "",
+    `Your booking with ${payload.businessName} is confirmed.`,
+    "",
+    `Service: ${payload.serviceName}`,
+    `When: ${whenLabel(payload.preferredDate, payload.preferredTime)} (${payload.timezone})`,
+    "",
+    "A calendar invitation (.ics) is attached.",
+    "",
+    "Thanks,",
+    payload.businessName,
+  ].join("\n");
+
+  return deliverOrOutbox({
+    payload,
+    emailType: "booking.confirmed",
+    subject,
+    text,
     attachments: [
+      {
+        filename: "booking.ics",
+        contentType: "text/calendar; method=REQUEST",
+        text: ics,
+      },
+    ],
+    resendAttachments: [
       {
         filename: "booking.ics",
         content: Buffer.from(ics, "utf8"),
@@ -114,16 +178,6 @@ export async function sendBookingConfirmedEmail(
       },
     ],
   });
-
-  await recordDecisionEmail({
-    payload,
-    emailType: "booking.confirmed",
-    status: result.error ? "failed" : "sent",
-    providerMessageId: !result.error && result.data ? result.data.id : null,
-    errorMessage: result.error?.message ?? null,
-  });
-
-  return !result.error;
 }
 
 export async function sendBookingDeclinedEmail(
@@ -139,20 +193,9 @@ export async function sendBookingDeclinedEmail(
     return true;
   }
 
-  const resend = getResendClient();
-  if (!resend) {
-    await recordDecisionEmail({
-      payload,
-      emailType: "booking.declined",
-      status: "skipped",
-      errorMessage: "RESEND_API_KEY not set",
-    });
-    return false;
-  }
-
-  const result = await resend.emails.send({
-    from: fromAddress(),
-    to: payload.customerEmail,
+  return deliverOrOutbox({
+    payload,
+    emailType: "booking.declined",
     subject: `Update on your request — ${payload.businessName}`,
     text: [
       `Hi ${payload.customerName},`,
@@ -172,16 +215,6 @@ export async function sendBookingDeclinedEmail(
       .filter(Boolean)
       .join("\n"),
   });
-
-  await recordDecisionEmail({
-    payload,
-    emailType: "booking.declined",
-    status: result.error ? "failed" : "sent",
-    providerMessageId: !result.error && result.data ? result.data.id : null,
-    errorMessage: result.error?.message ?? null,
-  });
-
-  return !result.error;
 }
 
 export async function sendBookingSuggestedEmail(
@@ -200,20 +233,9 @@ export async function sendBookingSuggestedEmail(
     return true;
   }
 
-  const resend = getResendClient();
-  if (!resend) {
-    await recordDecisionEmail({
-      payload,
-      emailType: "booking.suggested",
-      status: "skipped",
-      errorMessage: "RESEND_API_KEY not set",
-    });
-    return false;
-  }
-
-  const result = await resend.emails.send({
-    from: fromAddress(),
-    to: payload.customerEmail,
+  return deliverOrOutbox({
+    payload,
+    emailType: "booking.suggested",
     subject: `Suggested time — ${payload.businessName}`,
     text: [
       `Hi ${payload.customerName},`,
@@ -230,16 +252,6 @@ export async function sendBookingSuggestedEmail(
       payload.businessName,
     ].join("\n"),
   });
-
-  await recordDecisionEmail({
-    payload,
-    emailType: "booking.suggested",
-    status: result.error ? "failed" : "sent",
-    providerMessageId: !result.error && result.data ? result.data.id : null,
-    errorMessage: result.error?.message ?? null,
-  });
-
-  return !result.error;
 }
 
 export async function sendBookingCancelledEmail(
@@ -255,20 +267,9 @@ export async function sendBookingCancelledEmail(
     return true;
   }
 
-  const resend = getResendClient();
-  if (!resend) {
-    await recordDecisionEmail({
-      payload,
-      emailType: "booking.cancelled",
-      status: "skipped",
-      errorMessage: "RESEND_API_KEY not set",
-    });
-    return false;
-  }
-
-  const result = await resend.emails.send({
-    from: fromAddress(),
-    to: payload.customerEmail,
+  return deliverOrOutbox({
+    payload,
+    emailType: "booking.cancelled",
     subject: `Booking cancelled — ${payload.businessName}`,
     text: [
       `Hi ${payload.customerName},`,
@@ -284,14 +285,4 @@ export async function sendBookingCancelledEmail(
       payload.businessName,
     ].join("\n"),
   });
-
-  await recordDecisionEmail({
-    payload,
-    emailType: "booking.cancelled",
-    status: result.error ? "failed" : "sent",
-    providerMessageId: !result.error && result.data ? result.data.id : null,
-    errorMessage: result.error?.message ?? null,
-  });
-
-  return !result.error;
 }

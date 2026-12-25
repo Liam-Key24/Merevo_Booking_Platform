@@ -2,6 +2,10 @@ import "server-only";
 
 import { Resend } from "resend";
 import { logEmailDelivery, wasEmailAlreadySent } from "@/lib/booking/email-log";
+import {
+  isLocalEmailOutboxEnabled,
+  writeLocalOutboxEmail,
+} from "@/lib/booking/local-email-outbox";
 import { sanitizeEmailHeaderValue } from "@/lib/booking/sanitize-text";
 
 type BookingEmailPayload = {
@@ -47,8 +51,92 @@ export async function sendBookingRequestEmails(
     return { customerSent: true, businessSent: true };
   }
 
+  const when = `${payload.preferredDate} at ${payload.preferredTime}`;
+  const customerSubject = `Request received — ${payload.businessName}`;
+  const customerText = [
+    `Hi ${payload.customerName},`,
+    "",
+    `We've received your booking request for ${payload.businessName}.`,
+    "",
+    `Service: ${payload.serviceName}`,
+    `Preferred time: ${when}`,
+    payload.guestCount ? `Guests: ${payload.guestCount}` : null,
+    "",
+    "This is a request acknowledgement only — your booking is not confirmed yet.",
+    "The business will review your request and get back to you.",
+    "",
+    "Thanks,",
+    "Merevo Bookings",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const businessSubject = `New booking request — ${sanitizeEmailHeaderValue(payload.customerName)}`;
+  const businessText = [
+    `New booking request for ${payload.businessName}`,
+    "",
+    `Customer: ${sanitizeEmailHeaderValue(payload.customerName)}`,
+    `Email: ${payload.customerEmail}`,
+    payload.customerPhone ? `Phone: ${payload.customerPhone}` : null,
+    `Service: ${payload.serviceName}`,
+    `Preferred time: ${when}`,
+    payload.guestCount ? `Guests: ${payload.guestCount}` : null,
+    payload.notes ? `Notes: ${payload.notes}` : null,
+    "",
+    "Status: Pending — review this request in your Merevo dashboard.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const resend = getResendClient();
   if (!resend) {
+    if (isLocalEmailOutboxEnabled()) {
+      let customerSent = customerAlready;
+      let businessSent = businessAlready;
+      if (!customerAlready) {
+        const saved = await writeLocalOutboxEmail({
+          from: fromAddress(),
+          to: payload.customerEmail,
+          subject: customerSubject,
+          text: customerText,
+          emailType: "booking.request.customer",
+          bookingId: payload.bookingId,
+          businessId: payload.businessId,
+        });
+        await logEmailDelivery({
+          businessId: payload.businessId,
+          bookingId: payload.bookingId,
+          emailType: "booking.request.customer",
+          recipientEmail: payload.customerEmail,
+          status: "sent",
+          providerMessageId: `local-outbox:${saved.id}`,
+          metadata: { subject: customerSubject, localOutbox: true },
+        });
+        customerSent = true;
+      }
+      if (!businessAlready) {
+        const saved = await writeLocalOutboxEmail({
+          from: fromAddress(),
+          to: payload.notificationEmail,
+          subject: businessSubject,
+          text: businessText,
+          emailType: "booking.request.business",
+          bookingId: payload.bookingId,
+          businessId: payload.businessId,
+        });
+        await logEmailDelivery({
+          businessId: payload.businessId,
+          bookingId: payload.bookingId,
+          emailType: "booking.request.business",
+          recipientEmail: payload.notificationEmail,
+          status: "sent",
+          providerMessageId: `local-outbox:${saved.id}`,
+          metadata: { subject: businessSubject, localOutbox: true },
+        });
+        businessSent = true;
+      }
+      return { customerSent, businessSent };
+    }
+
     console.info(
       "[email] RESEND_API_KEY not set — skipping booking notification emails",
     );
@@ -75,31 +163,13 @@ export async function sendBookingRequestEmails(
     return { customerSent: false, businessSent: false };
   }
 
-  const when = `${payload.preferredDate} at ${payload.preferredTime}`;
-
   let customerSent = customerAlready;
   if (!customerAlready) {
     const customerResult = await resend.emails.send({
       from: fromAddress(),
       to: payload.customerEmail,
-      subject: `Request received — ${payload.businessName}`,
-      text: [
-        `Hi ${payload.customerName},`,
-        "",
-        `We've received your booking request for ${payload.businessName}.`,
-        "",
-        `Service: ${payload.serviceName}`,
-        `Preferred time: ${when}`,
-        payload.guestCount ? `Guests: ${payload.guestCount}` : null,
-        "",
-        "This is a request acknowledgement only — your booking is not confirmed yet.",
-        "The business will review your request and get back to you.",
-        "",
-        "Thanks,",
-        "Merevo Bookings",
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      subject: customerSubject,
+      text: customerText,
     });
 
     await logEmailDelivery({
@@ -114,7 +184,7 @@ export async function sendBookingRequestEmails(
           : null,
       errorMessage: customerResult.error?.message ?? null,
       metadata: {
-        subject: `Request received — ${payload.businessName}`,
+        subject: customerSubject,
       },
     });
     customerSent = !customerResult.error;
@@ -125,22 +195,8 @@ export async function sendBookingRequestEmails(
     const businessResult = await resend.emails.send({
       from: fromAddress(),
       to: payload.notificationEmail,
-      subject: `New booking request — ${sanitizeEmailHeaderValue(payload.customerName)}`,
-      text: [
-        `New booking request for ${payload.businessName}`,
-        "",
-        `Customer: ${sanitizeEmailHeaderValue(payload.customerName)}`,
-        `Email: ${payload.customerEmail}`,
-        payload.customerPhone ? `Phone: ${payload.customerPhone}` : null,
-        `Service: ${payload.serviceName}`,
-        `Preferred time: ${when}`,
-        payload.guestCount ? `Guests: ${payload.guestCount}` : null,
-        payload.notes ? `Notes: ${payload.notes}` : null,
-        "",
-        "Status: Pending — review this request in your Merevo dashboard.",
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      subject: businessSubject,
+      text: businessText,
     });
 
     await logEmailDelivery({
@@ -155,7 +211,7 @@ export async function sendBookingRequestEmails(
           : null,
       errorMessage: businessResult.error?.message ?? null,
       metadata: {
-        subject: `New booking request — ${sanitizeEmailHeaderValue(payload.customerName)}`,
+        subject: businessSubject,
       },
     });
     businessSent = !businessResult.error;

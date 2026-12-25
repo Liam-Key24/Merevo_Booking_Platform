@@ -201,3 +201,131 @@ values
   )
 on conflict (id) do nothing;
 
+-- ---------------------------------------------------------------------------
+-- Local demo readiness: modes, hours, templates, site settings
+-- Business A = appointments (owner CRM + /s/business-a)
+-- Business B = hospitality (owner CRM + /s/business-b)
+-- ---------------------------------------------------------------------------
+
+alter table public.businesses disable trigger businesses_protect_dashboard_mode;
+
+update public.businesses
+set
+  name = 'Northlight Studio',
+  dashboard_mode = 'appointments',
+  business_type = 'hairdresser'
+where id = 'a1111111-1111-4111-8111-111111111111';
+
+update public.businesses
+set
+  name = 'Harbour & Hearth',
+  dashboard_mode = 'hospitality',
+  business_type = 'restaurant'
+where id = 'b2222222-2222-4222-8222-222222222222';
+
+alter table public.businesses enable trigger businesses_protect_dashboard_mode;
+
+-- Appointments capabilities for Business A (replace hospitality defaults)
+delete from public.business_capabilities
+where business_id = 'a1111111-1111-4111-8111-111111111111';
+
+insert into public.business_capabilities (business_id, capability_key, enabled)
+select
+  'a1111111-1111-4111-8111-111111111111',
+  cap.key,
+  true
+from (
+  values
+    ('booking_requests'::public.capability_key),
+    ('calendar'::public.capability_key),
+    ('services'::public.capability_key),
+    ('staff'::public.capability_key),
+    ('availability'::public.capability_key),
+    ('external_booking_link'::public.capability_key),
+    ('email_notifications'::public.capability_key),
+    ('analytics'::public.capability_key)
+) as cap(key)
+on conflict (business_id, capability_key) do update set enabled = excluded.enabled;
+
+update public.booking_settings
+set
+  notification_email = 'bookings@business-a.test',
+  timezone = 'Europe/London',
+  booking_mode = 'meridian',
+  booking_slot_minutes = 30,
+  max_bookings_per_day = 12,
+  opening_hours = '{
+    "monday":{"open":"09:00","close":"17:00","closed":false},
+    "tuesday":{"open":"09:00","close":"17:00","closed":false},
+    "wednesday":{"open":"09:00","close":"17:00","closed":false},
+    "thursday":{"open":"09:00","close":"17:00","closed":false},
+    "friday":{"open":"09:00","close":"17:00","closed":false},
+    "saturday":{"open":"10:00","close":"14:00","closed":false},
+    "sunday":{"open":"09:00","close":"17:00","closed":true}
+  }'::jsonb
+where business_id = 'a1111111-1111-4111-8111-111111111111';
+
+update public.booking_settings
+set
+  notification_email = 'bookings@business-b.test',
+  timezone = 'Europe/London',
+  booking_mode = 'meridian',
+  booking_slot_minutes = 30,
+  max_party_size = 8,
+  max_bookings_per_day = 20,
+  opening_hours = '{
+    "monday":{"open":"12:00","close":"22:00","closed":false},
+    "tuesday":{"open":"12:00","close":"22:00","closed":false},
+    "wednesday":{"open":"12:00","close":"22:00","closed":false},
+    "thursday":{"open":"12:00","close":"22:00","closed":false},
+    "friday":{"open":"12:00","close":"23:00","closed":false},
+    "saturday":{"open":"12:00","close":"23:00","closed":false},
+    "sunday":{"open":"12:00","close":"21:00","closed":false}
+  }'::jsonb
+where business_id = 'b2222222-2222-4222-8222-222222222222';
+
+insert into public.client_site_settings (
+  business_id,
+  primary_color,
+  accent_color,
+  background_color,
+  text_color,
+  section_copy_json
+)
+values
+  (
+    'a1111111-1111-4111-8111-111111111111',
+    '#16697A',
+    '#FFA62B',
+    '#F7F4EF',
+    '#1C1C1C',
+    '{"hero_headline":"Calm appointments, carefully timed","hero_subcopy":"Book a consultation with Northlight Studio.","contact_tagline":"Studio desk — reply within one working day."}'::jsonb
+  ),
+  (
+    'b2222222-2222-4222-8222-222222222222',
+    '#16697A',
+    '#FFA62B',
+    '#F7F4EF',
+    '#1C1C1C',
+    '{"hero_headline":"Harbour dining, reserved for you","hero_subcopy":"Request a table at Harbour & Hearth.","contact_visit":"12 Quayside Walk\nLocal harbour"}'::jsonb
+  )
+on conflict (business_id) do update set
+  section_copy_json = excluded.section_copy_json;
+
+-- Assign active mode-matched templates so /s/{slug} and View live site work.
+insert into public.business_template_assignments (business_id, template_id)
+select
+  'a1111111-1111-4111-8111-111111111111',
+  t.id
+from public.site_templates t
+where t.slug = 'appointments-classic' and t.status = 'active'
+on conflict (business_id) do update set template_id = excluded.template_id;
+
+insert into public.business_template_assignments (business_id, template_id)
+select
+  'b2222222-2222-4222-8222-222222222222',
+  t.id
+from public.site_templates t
+where t.slug = 'hospitality-classic' and t.status = 'active'
+on conflict (business_id) do update set template_id = excluded.template_id;
+
